@@ -58,7 +58,9 @@ export async function signIn(emailHint?: string): Promise<void> {
   })
 }
 
+export const hasToken = () => token !== null && Date.now() < token.expiresAt
+
 export function getToken(): string {
-  if (!token || Date.now() >= token.expiresAt) throw new AuthError('Sign in again')
+  if (!token || !hasToken()) throw new AuthError('Sign in again')
   return token.value
 }

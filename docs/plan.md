@@ -10,7 +10,8 @@ If a decision proves wrong or is missing, stop and go back to planning.
 - No server, so nothing runs while the app is closed. Bill checks, reminders and late notices
   appear on the home screen the next time someone opens the app.
 - **Files in Drive**: `affitti.db` and `affitti.backup.db`, updated in place and never recreated,
-  because the `drive.file` scope is granted per file. The second user picks both once.
+  because the `drive.file` scope is granted per file. The second user picks both once,
+  on any device: access belongs to the account.
 - **Lock**: user, start time and last activity in the database file's `appProperties`. It expires
   after 30 minutes without activity. The other user can open read-only or force the unlock.
 - **Saving**: after each operation, compare `headRevisionId`. If it changed, do not write: reload.

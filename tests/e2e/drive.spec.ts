@@ -28,6 +28,7 @@ test('two people share a database, one at a time', async ({ browser }) => {
 
   const bob = await openApp(browser, google, 'Bob')
   await click(bob, 'Apri un database esistente')
+  await click(bob, 'Scegli da Drive')
   await expect(bob.getByText('Lo sta usando Ada')).toBeVisible()
 
   await click(bob, 'Consulta senza modificare')
@@ -58,6 +59,7 @@ test('a forced unlock never loses the newer data', async ({ browser }) => {
 
   const bob = await openApp(browser, google, 'Bob')
   await click(bob, 'Apri un database esistente')
+  await click(bob, 'Scegli da Drive')
   await click(bob, 'Forza lo sblocco')
   await addNote(bob, 'Nota di Bob')
   await expect(badge(bob)).toHaveText('Salvato')
@@ -98,4 +100,38 @@ test('the previous version can be restored', async ({ browser }) => {
   await expect(page.getByText('Nessuna nota.')).toBeVisible()
   await expect.poll(() => google.file('affitti-prova.json').content).toBe('[]')
   expect(google.file('affitti-prova.backup.json').content).toContain('Da annullare')
+})
+
+test('files can be chosen one at a time, once for all devices', async ({ browser }) => {
+  const google = new FakeGoogle()
+  const ada = await openApp(browser, google, 'Ada')
+  await click(ada, 'Crea un nuovo database')
+  await addNote(ada, 'Nota condivisa')
+  await expect(badge(ada)).toHaveText('Salvato')
+  await click(ada, 'Chiudi')
+
+  google.picks = [['affitti-prova.backup.json'], ['affitti-prova.json']]
+  const bobPhone = await openApp(browser, google, 'Bob')
+  await click(bobPhone, 'Apri un database esistente')
+  await click(bobPhone, 'Scegli da Drive')
+  await expect(bobPhone.getByText('✓ affitti-prova.backup.json')).toBeVisible()
+  await click(bobPhone, 'Scegli l’altro file')
+  await expect(bobPhone.getByText('Nota condivisa')).toBeVisible()
+  await click(bobPhone, 'Chiudi')
+
+  const bobComputer = await openApp(browser, google, 'Bob')
+  await click(bobComputer, 'Apri un database esistente')
+  await expect(bobComputer.getByText('Nota condivisa')).toBeVisible()
+})
+
+test('with two databases, the user chooses which one to open', async ({ browser }) => {
+  const google = new FakeGoogle()
+  for (let i = 0; i < 2; i++) {
+    const page = await openApp(browser, google, 'Ada')
+    await click(page, 'Crea un nuovo database')
+    await expect(badge(page)).toHaveText('Salvato')
+  }
+  const page = await openApp(browser, google, 'Ada')
+  await click(page, 'Apri un database esistente')
+  await expect(page.getByRole('heading', { name: 'Scegli i file del database' })).toBeVisible()
 })

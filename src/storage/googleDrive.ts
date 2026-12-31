@@ -82,10 +82,11 @@ export async function createDriveFiles(
     ...json({ name: names.folder, mimeType: 'application/vnd.google-apps.folder' }),
   })
   const { id: folderId } = (await response.json()) as { id: string }
+  const database = crypto.randomUUID()
   const create = (name: string, role: Role) =>
     createFile(
       getToken,
-      { name, mimeType: names.mimeType, parents: [folderId], appProperties: { role } },
+      { name, mimeType: names.mimeType, parents: [folderId], appProperties: { role, database } },
       content,
     )
   const mainId = await create(names.main, 'main')
@@ -93,22 +94,49 @@ export async function createDriveFiles(
   return { mainId, backupId }
 }
 
-/** Recognises the two files among the picked ones, even if they were renamed. */
+/** Recognises the files by their hidden role, even if they were renamed. */
+function sortByRole(files: DriveFile[]): Partial<DriveFiles> {
+  const find = (role: Role) => files.find((file) => file.appProperties?.role === role)?.id
+  return { mainId: find('main'), backupId: find('backup') }
+}
+
+export const isComplete = (files: Partial<DriveFiles>): files is DriveFiles =>
+  Boolean(files.mainId && files.backupId)
+
+/** Tells which of the picked files are the database and its backup. */
 export async function identifyDriveFiles(
   getToken: GetToken,
   ids: string[],
-): Promise<DriveFiles | null> {
+): Promise<Partial<DriveFiles>> {
   const files = await Promise.all(
     ids.map(async (id) => {
       const response = await request(getToken, `${API}/files/${id}?fields=id,appProperties`)
       return (await response.json()) as DriveFile
     }),
   )
-  const find = (role: Role) => files.filter((file) => file.appProperties?.role === role)
-  const [main, ...otherMains] = find('main')
-  const [backup, ...otherBackups] = find('backup')
-  if (!main || !backup || otherMains.length > 0 || otherBackups.length > 0) return null
-  return { mainId: main.id, backupId: backup.id }
+  return sortByRole(files)
+}
+
+/**
+ * Finds the database without asking. Access to a file belongs to the account, not to the device:
+ * after choosing the files once, other devices find them here. Returns null if there is no
+ * database, or more than one: then the user has to choose.
+ */
+export async function findDriveFiles(getToken: GetToken): Promise<DriveFiles | null> {
+  const query = new URLSearchParams({
+    q: "trashed = false and mimeType != 'application/vnd.google-apps.folder'",
+    fields: 'files(id,appProperties)',
+    pageSize: '100',
+  })
+  const response = await request(getToken, `${API}/files?${query}`)
+  const { files } = (await response.json()) as { files: DriveFile[] }
+  const groups = Map.groupBy(files, (file) => file.appProperties?.database ?? '')
+  const databases = [...groups.values()].filter((group) => isComplete(sortByRole(group)))
+  const [only, ...others] = databases
+  // Without an identifier, two databases would look like one group with four files.
+  if (!only || others.length > 0 || only.length !== 2) return null
+  const found = sortByRole(only)
+  return isComplete(found) ? found : null
 }
 
 // The lock lives in hidden properties of the file: they do not change its content or revision.

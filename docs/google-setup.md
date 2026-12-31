@@ -48,5 +48,9 @@ the test user list can continue.
 
 1. The first user creates the database in the app. A folder appears in their Drive.
 2. In Drive, they share that folder with the other user as **Editor**.
-3. The other user chooses "Apri un database esistente", opens the shared folder and selects both
-   files together. Selecting the folder is not enough: Google gives the app access file by file.
+3. The other user chooses "Apri un database esistente" and selects the two files, together or one
+   at a time. Selecting the folder is not enough: Google gives the app access file by file.
+
+Google remembers the choice for the account. On other devices with the same account, "Apri un
+database esistente" finds the database without asking. If the account has more than one, the app
+asks which files to use.

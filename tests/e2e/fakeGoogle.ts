@@ -6,12 +6,16 @@ interface FakeFile {
   content: string
   revision: number
   appProperties: Record<string, string>
+  /** Users whose app can open the file: who created it, and who picked it. */
+  granted: Set<string>
 }
 
 /** Google Drive with the few requests the app makes, shared by several browser contexts. */
 export class FakeGoogle {
   files = new Map<string, FakeFile>()
   offline = new Set<string>()
+  /** File names chosen at each opening of the file window. By default, all of them. */
+  picks: string[][] = []
   private nextId = 1
 
   /** Signs a browser context in as this user. */
@@ -28,7 +32,13 @@ export class FakeGoogle {
         } } }`,
       }),
     )
-    // The file window: "picks" every file there is.
+    // Choosing a file in the window is what gives the app access to it.
+    await context.exposeFunction('fakePick', () => {
+      const names = this.picks.shift()
+      const files = [...this.files.values()].filter((file) => !names || names.includes(file.name))
+      files.forEach((file) => file.granted.add(name))
+      return files.map(({ id }) => ({ id }))
+    })
     await context.route('https://apis.google.com/js/api.js', (route) =>
       route.fulfill({
         contentType: 'text/javascript',
@@ -37,7 +47,6 @@ export class FakeGoogle {
             get: (target, key, self) => key in target ? target[key] : () => self,
           })
           let callback
-          const docs = ${JSON.stringify([...this.files.keys()].map((id) => ({ id })))}
           window.google.picker = {
             Action: { PICKED: 'picked', CANCEL: 'cancel' }, Feature: {}, ViewId: {},
             DocsView: function () { return chain({}) },
@@ -46,7 +55,8 @@ export class FakeGoogle {
                 setCallback(value) { callback = value; return this },
                 build: () => ({
                   dispose() {},
-                  setVisible: () => setTimeout(() => callback({ action: 'picked', docs })),
+                  setVisible: () =>
+                    window.fakePick().then((docs) => callback({ action: 'picked', docs })),
                 }),
               })
             },
@@ -71,10 +81,14 @@ export class FakeGoogle {
         json: { user: { displayName: name, emailAddress: `${name.toLowerCase()}@example.com` } },
       })
     }
-    if (!id) return route.fulfill({ json: this.create(request) })
+    if (!id && request.method() === 'GET') {
+      const files = [...this.files.values()].filter((file) => file.granted.has(name))
+      return route.fulfill({ json: { files } })
+    }
+    if (!id) return route.fulfill({ json: this.create(request, name) })
 
     const file = this.files.get(id)
-    if (!file) return route.fulfill({ status: 404, body: 'not found' })
+    if (!file?.granted.has(name)) return route.fulfill({ status: 404, body: 'not found' })
     if (request.method() === 'PATCH' && pathname.startsWith('/upload/')) {
       file.content = request.postData() ?? ''
       file.revision++
@@ -99,7 +113,7 @@ export class FakeGoogle {
     })
   }
 
-  private create(request: ReturnType<Route['request']>) {
+  private create(request: ReturnType<Route['request']>, user: string) {
     const id = `file-${this.nextId++}`
     const contentType = request.headers()['content-type'] ?? ''
     if (!contentType.startsWith('multipart/related')) return { id: `folder-${id}` }
@@ -110,7 +124,8 @@ export class FakeGoogle {
       .slice(1, 3)
       .map((part) => part.slice(part.indexOf('\r\n\r\n') + 4, -2))
     const { name, appProperties } = JSON.parse(metadata!) as FakeFile
-    this.files.set(id, { id, name, appProperties, content: content!, revision: 1 })
+    const granted = new Set([user])
+    this.files.set(id, { id, name, appProperties, content: content!, revision: 1, granted })
     return { id }
   }
 }

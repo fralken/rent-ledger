@@ -3,6 +3,7 @@ import { isGoogleConfigured } from '../config'
 import { AuthError, CancelledError, NotFoundError, OfflineError } from '../storage/errors'
 import { prepareSignIn } from '../storage/googleAuth'
 import { canUseLocalFolder } from '../storage/localFile'
+import type { DriveFiles } from '../storage/googleDrive'
 import type { Lock } from '../storage/lock'
 import { Session } from '../storage/session'
 import type { StorageAdapter } from '../storage/StorageAdapter'
@@ -11,14 +12,16 @@ import {
   forgetConnection,
   getSessionId,
   loadConnection,
-  openFromDrive,
+  findOnDrive,
   openFromFolder,
+  pickOnDrive,
   reconnect,
   store,
   WrongFilesError,
   type SavedConnection,
 } from './connection'
 import { formatTime } from './format'
+import { trialFiles } from './trialData'
 import { TrialNotes } from './TrialNotes'
 
 function describeError(error: unknown): string {
@@ -37,6 +40,8 @@ export function TrialApp() {
   const [adapter, setAdapter] = useState<StorageAdapter | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [lock, setLock] = useState<Lock | null>(null)
+  /** Set while the user is choosing the files in Drive, with the ones chosen so far. */
+  const [picked, setPicked] = useState<Partial<DriveFiles> | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -67,12 +72,27 @@ export function TrialApp() {
     setSession(result.status === 'open' ? result.session : null)
   }
 
-  const connect = (action: () => Promise<StorageAdapter | null>) =>
+  const openConnected = async (connected: StorageAdapter) => {
+    setPicked(null)
+    setConnection((await loadConnection()) ?? null)
+    await open(connected)
+  }
+
+  const connect = (action: () => Promise<StorageAdapter>) =>
+    run(async () => openConnected(await action()))
+
+  const find = () =>
     run(async () => {
-      const connected = await action()
-      if (!connected) return
-      setConnection((await loadConnection()) ?? null)
-      await open(connected)
+      const found = await findOnDrive()
+      if (found) await openConnected(found)
+      else setPicked({})
+    })
+
+  const pick = () =>
+    run(async () => {
+      const result = await pickOnDrive(picked ?? {})
+      if (result.status === 'connected') await openConnected(result.adapter)
+      if (result.status === 'incomplete') setPicked(result.files)
     })
 
   const close = () =>
@@ -148,6 +168,30 @@ export function TrialApp() {
               : `Cartella ${connection.folder.name}`}
           </p>
         </section>
+      ) : picked ? (
+        <section className="card" aria-label="Scelta dei file">
+          <h2>Scegli i file del database</h2>
+          <p>
+            Servono due file. Puoi sceglierli insieme oppure uno alla volta. Si fa una volta sola:
+            poi li trovi già pronti su tutti i tuoi dispositivi.
+          </p>
+          <ul className="files">
+            <li>
+              {picked.mainId ? '✓' : '○'} {trialFiles.main}
+            </li>
+            <li>
+              {picked.backupId ? '✓' : '○'} {trialFiles.backup}
+            </li>
+          </ul>
+          <div className="actions">
+            <button className="primary" disabled={busy} onClick={pick}>
+              {picked.mainId || picked.backupId ? 'Scegli l’altro file' : 'Scegli da Drive'}
+            </button>
+            <button disabled={busy} onClick={() => setPicked(null)}>
+              Annulla
+            </button>
+          </div>
+        </section>
       ) : (
         <>
           <section className="card" aria-label="Google Drive">
@@ -158,13 +202,16 @@ export function TrialApp() {
                   <button className="primary" disabled={busy} onClick={() => connect(createOnDrive)}>
                     Crea un nuovo database
                   </button>
-                  <button disabled={busy} onClick={() => connect(openFromDrive)}>
+                  <button disabled={busy} onClick={find}>
                     Apri un database esistente
+                  </button>
+                  <button disabled={busy} onClick={() => setPicked({})}>
+                    Scegli i file a mano
                   </button>
                 </div>
                 <p className="muted">
                   Lo crea solo uno dei due, che poi condivide la cartella su Drive come Editor.
-                  L’altro sceglie «Apri» e seleziona insieme i due file.
+                  L’altro sceglie «Apri un database esistente».
                 </p>
               </>
             ) : (
