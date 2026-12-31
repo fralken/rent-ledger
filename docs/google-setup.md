@@ -1,0 +1,39 @@
+# Google setup
+
+Done once, by one of the two users, at <https://console.cloud.google.com>. It is free.
+Google may rename menus: look for the closest match.
+
+1. **Project.** Create a project called `rent-ledger`. Copy its **project number**: it is
+   `VITE_GOOGLE_APP_ID`.
+2. **APIs.** In **APIs & Services > Library**, enable **Google Drive API**, **Google Picker API**
+   and **Gmail API**.
+3. **Consent screen.** In **Google Auth Platform**, choose **External** as the audience, and give
+   the app a name and a contact address.
+4. **Test users.** Under **Audience**, add both users' Google accounts, and the mailbox that
+   receives the bills if it is a different one. If that mailbox changes, add the new one here.
+5. **Scopes.** Under **Data Access**, add `.../auth/drive.file` and `.../auth/gmail.readonly`.
+6. **OAuth client.** Under **Clients**, create one of type **Web application**. Authorised
+   JavaScript origins, without a path:
+   - `http://localhost:5173`
+   - `http://localhost:4173`
+   - `https://<github-user>.github.io`
+
+   Copy the client ID: it is `VITE_GOOGLE_CLIENT_ID`. The app does not use the client secret:
+   never put it in the repository.
+7. **API key.** In **APIs & Services > Credentials**, create an API key. Restrict it to the
+   **Google Picker API** and to the same three websites, adding `/*` to each. It is
+   `VITE_GOOGLE_API_KEY`.
+
+## Where the values go
+
+- On your computer: copy `.env.example` to `.env.local` and fill it in.
+- For the published app: in the GitHub repository, **Settings > Secrets and variables > Actions >
+  Variables**, with the same names. Phase 2 of the plan connects them to the build.
+
+The three values are visible in the published app by design. The authorised origins and the key
+restrictions are what protect them.
+
+## The warning at first sign-in
+
+Google says it has not verified the app. That is expected for a private app: only the accounts in
+the test user list can continue.

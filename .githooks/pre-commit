@@ -1,0 +1,4 @@
+#!/bin/sh
+# Editors may start git without nvm on the PATH.
+command -v node >/dev/null 2>&1 || . "${NVM_DIR:-$HOME/.nvm}/nvm.sh"
+exec node scripts/check-private-data.mjs

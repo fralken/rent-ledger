@@ -1,0 +1,29 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f7f5, #151a18);
+  --text: light-dark(#1b211e, #e8ece9);
+  --accent: light-dark(#1f5c4a, #7cc4ab);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.welcome {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 4rem 1.25rem;
+}
+
+.welcome h1 {
+  margin: 0 0 0.5rem;
+  color: var(--accent);
+}

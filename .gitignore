@@ -1,0 +1,24 @@
+node_modules/
+dist/
+dev-dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Private data: never commit. scripts/check-private-data.mjs enforces this too.
+samples/
+.private-terms
+*.pdf
+*.ods
+*.xls
+*.xlsx
+*.csv
+*.db
+*.sqlite
+*.sqlite3
+*.eml
