@@ -28,7 +28,7 @@ Google may rename menus: look for the closest match.
 
 - On your computer: copy `.env.example` to `.env.local` and fill it in.
 - For the published app: in the GitHub repository, **Settings > Secrets and variables > Actions >
-  Variables**, with the same names. Phase 2 of the plan connects them to the build.
+  Variables**, with the same names. The build reads them, so set them before pushing.
 
 The three values are visible in the published app by design. The authorised origins and the key
 restrictions are what protect them.
@@ -37,3 +37,10 @@ restrictions are what protect them.
 
 Google says it has not verified the app. That is expected for a private app: only the accounts in
 the test user list can continue.
+
+## Sharing the database
+
+1. The first user creates the database in the app. A folder appears in their Drive.
+2. In Drive, they share that folder with the other user as **Editor**.
+3. The other user chooses "Apri un database esistente", opens the shared folder and selects both
+   files together. Selecting the folder is not enough: Google gives the app access file by file.

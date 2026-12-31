@@ -43,6 +43,8 @@ If a decision proves wrong or is missing, stop and go back to planning.
    Verify: `npm run check` and `npm run test:e2e` pass, the hook blocks a PDF, the page is online.
 2. **Google Drive.** `src/storage/StorageAdapter.ts`, `googleDrive.ts`, `localFile.ts`, `lock.ts`,
    and a temporary screen to try them. Pass the `VITE_GOOGLE_*` variables to the CI build.
+   The rules on locking, saving and backup are in `session.ts`, the same for every adapter.
+   `src/trial/` is temporary and uses files with other names: phase 3 replaces it.
    Verify with two real accounts, on computer and phone: create, share, open, lock, force unlock,
    conflict, restore. Check how often Google asks to sign in again. If this fails, replan.
 3. **Database and rules.** `src/db/schema.ts`, `migrations.ts`, `src/domain/charges.ts`,
