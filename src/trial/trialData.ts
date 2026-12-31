@@ -1,4 +1,4 @@
-// Temporary content to try storage with two real accounts. Phase 3 replaces it with SQLite.
+// Temporary content to try storage with two real accounts. Phase 4 replaces it with SQLite.
 // The file names differ from the final ones, so the real database starts clean.
 import type { FileNames } from '../storage/StorageAdapter'
 

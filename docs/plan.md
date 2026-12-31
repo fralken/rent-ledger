@@ -33,10 +33,27 @@ If a decision proves wrong or is missing, stop and go back to planning.
 - `person`, `tenancy` (one person in one property, at most 4 active per property),
   `tenancy_terms` (rent and bill share over time), `contract` (deadlines).
 - `charge`: what is owed. Rent, electricity, gas, waste tax or expense; certain or estimated.
-- `payment`: cash, bank transfer or kept from deposit; payer, receiver, account.
-- `payment_allocation`: splits a payment over charges, months and people. What is left is credit.
-- `bill`, `bill_share`, `meter_reading`, `deposit_movement`, `owner_transfer`, `owner_expense`,
-  `message_log`, `setting`, `audit_log`.
+  A tenant's share of a bill is a charge with `bill_id`: what is not charged stays with the owner.
+- `payment`: cash, bank transfer, kept from deposit, or adjustment (no money moves: opening
+  credit, discount, supplier refund); payer, receiver, account.
+- `payment_allocation`: splits a payment over charges, months and people. Without a charge it is
+  credit of that tenancy.
+- `deposit_movement`: received, returned or kept, and who holds the money.
+- `bill`, `meter_reading`, `owner_transfer`, `owner_expense`, `message_log`, `setting`.
+- `audit_log`: written by `Database` on every change. Never write with plain SQL.
+
+## Rules
+
+- Rent charges are created by `syncRent`, one per month, up to the payment period that includes
+  the given day. It can run at any time: it adds what is missing and corrects what changed.
+- Rent changes start on the first of a month. The first and last month are charged in full: the
+  user types a part month in, and the app never overwrites a typed amount.
+- A payment period is due on its first month, on the tenancy's due day. Periods are counted from
+  `rent_from`, the first month the app charges, which may be later than the start of the tenancy.
+- Credit always pays the oldest unpaid charge of the same tenancy. When a charge gets smaller,
+  the excess of the latest payment goes back to credit.
+- The parts of a payment, deposit included, always add up to its amount.
+- Broken rules throw `RuleError`: the screens pick the message from its code.
 
 ## Phases
 
@@ -45,13 +62,15 @@ If a decision proves wrong or is missing, stop and go back to planning.
 2. **Google Drive.** `src/storage/StorageAdapter.ts`, `googleDrive.ts`, `localFile.ts`, `lock.ts`,
    and a temporary screen to try them. Pass the `VITE_GOOGLE_*` variables to the CI build.
    The rules on locking, saving and backup are in `session.ts`, the same for every adapter.
-   `src/trial/` is temporary and uses files with other names: phase 3 replaces it.
+   `src/trial/` is temporary and uses files with other names: phase 4 replaces it.
    Verify with two real accounts, on computer and phone: create, share, open, lock, force unlock,
    conflict, restore. Check how often Google asks to sign in again. If this fails, replan.
-3. **Database and rules.** `src/db/schema.ts`, `migrations.ts`, `src/domain/charges.ts`,
-   `payments.ts`. Verify with unit tests: one payment over several months and people, credit
-   carried forward, rent change.
+3. **Database and rules.** `src/db/database.ts`, `migrations.ts`, `schema.ts`,
+   `src/domain/charges.ts`, `payments.ts`, `allocations.ts`. Verify with unit tests: one payment
+   over several months and people, credit carried forward, rent change.
 4. **Main screens.** `src/screens/`: home, properties, tenants, record payment, income, deposits.
+   Connect `Session` and `Database` (`src/db/loadSqlJs.ts`) and remove `src/trial/`.
+   Check here that a property has at most 4 active tenancies: the database does not.
    Verify: a full month entered from computer and phone.
 5. **Bills.** `src/bills/extract.ts`, `rules.ts`, `match.ts`, `split.ts`, `src/mail/gmail.ts`.
    Match by POD, PDR or customer number anywhere in the text. Extraction rules are editable.

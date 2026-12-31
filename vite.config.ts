@@ -12,6 +12,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      // SQLite is a .wasm file: without it the app would not start offline.
+      workbox: { globPatterns: ['**/*.{js,css,html,wasm}'] },
       manifest: {
         name: 'Affitti',
         short_name: 'Affitti',
