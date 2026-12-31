@@ -20,9 +20,14 @@ Google may rename menus: look for the closest match.
 
    Copy the client ID: it is `VITE_GOOGLE_CLIENT_ID`. The app does not use the client secret:
    never put it in the repository.
-7. **API key.** In **APIs & Services > Credentials**, create an API key. Restrict it to the
-   **Google Picker API** and to the same three websites, adding `/*` to each. It is
+7. **API key.** In **APIs & Services > Credentials**, create an API key. It is
    `VITE_GOOGLE_API_KEY`.
+   - **API restrictions**: only **Google Picker API**. Do not add Drive or Gmail: for those the
+     app uses the signed-in user's access, not the key.
+   - **Application restrictions**: **None**. With a website restriction, the file window failed
+     with "The API developer key is invalid", even with the right addresses in the list.
+
+   Changes to a key can take several minutes to apply.
 
 ## Where the values go
 
@@ -30,8 +35,9 @@ Google may rename menus: look for the closest match.
 - For the published app: in the GitHub repository, **Settings > Secrets and variables > Actions >
   Variables**, with the same names. The build reads them, so set them before pushing.
 
-The three values are visible in the published app by design. The authorised origins and the key
-restrictions are what protect them.
+The three values are visible in the published app by design. Sign-in works only from the authorised
+origins and only for the test users. The key alone can open the file window, but no file: someone
+who copies it could at most use up the project's quota.
 
 ## The warning at first sign-in
 
