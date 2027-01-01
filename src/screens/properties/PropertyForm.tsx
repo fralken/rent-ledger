@@ -1,6 +1,7 @@
 import { useApp } from '../../app/context'
 import { navigate } from '../../app/router'
 import type { Row } from '../../db/schema'
+import { getSettings } from '../../domain/settings'
 import { Checkbox, Choice, Field, Form, TextArea, type FormValues } from '../../ui/Form'
 import { FormError } from '../../ui/messages'
 
@@ -13,6 +14,7 @@ const TYPES = [
 /** Adds a property, or changes the given one. */
 export function PropertyForm({ property }: { property?: Row<'property'> }) {
   const { db, change, notify } = useApp()
+  const { ownerName } = getSettings(db)
 
   const save = (values: FormValues) => {
     const name = values.required('name', 'nome')
@@ -58,7 +60,7 @@ export function PropertyForm({ property }: { property?: Row<'property'> }) {
           defaultChecked={property?.waste_tax === 1}
         />
         <Checkbox
-          label="Nel riepilogo mensile del proprietario"
+          label={`Nel riepilogo mensile ${ownerName ? `di ${ownerName}` : 'del proprietario'}`}
           name="in_owner_summary"
           defaultChecked={property?.in_owner_summary === 1}
         />

@@ -122,9 +122,9 @@ export function MoneyField({ cents, ...props }: FieldProps & { cents?: number })
   )
 }
 
-export function TextArea({ label, name, defaultValue }: { label: string; name: string; defaultValue?: string }) {
+export function TextArea({ label, name, defaultValue, hint }: { label: string; name: string; defaultValue?: string; hint?: string }) {
   return (
-    <Labelled label={label}>
+    <Labelled label={label} hint={hint}>
       {(ids) => <textarea {...ids} name={name} rows={3} defaultValue={defaultValue} />}
     </Labelled>
   )

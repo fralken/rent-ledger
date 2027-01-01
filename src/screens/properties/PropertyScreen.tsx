@@ -20,7 +20,7 @@ export function PropertyScreen({ property }: { property: Row<'property'> }) {
   const present = tenancies.filter((tenancy) => tenancy.status !== 'past')
   const past = tenancies.filter((tenancy) => tenancy.status === 'past')
   const supplies = db.all<Row<'supply'>>('SELECT * FROM supply WHERE property_id = ? ORDER BY id', [id])
-  const owner = getSettings(db).ownerName || 'del proprietario'
+  const { ownerName } = getSettings(db)
 
   const share = (tenancy: TenancyView) =>
     termsFor(
@@ -150,7 +150,7 @@ export function PropertyScreen({ property }: { property: Row<'property'> }) {
         <Facts
           items={[
             ['Tassa rifiuti', property.waste_tax ? 'A carico degli inquilini' : 'Non prevista'],
-            [`Riepilogo ${getSettings(db).ownerName ? `di ${owner}` : owner}`, property.in_owner_summary ? 'Compreso' : 'Escluso'],
+            [`Riepilogo ${ownerName ? `di ${ownerName}` : 'del proprietario'}`, property.in_owner_summary ? 'Compreso' : 'Escluso'],
             ['Note', property.notes],
           ]}
         />

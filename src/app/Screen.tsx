@@ -1,5 +1,12 @@
 import type { Row } from '../db/schema'
 import { listPayments, listTenancies } from '../domain/overview'
+import { HomeScreen } from '../screens/home/HomeScreen'
+import {
+  IncomeScreen,
+  MonthIncomeScreen,
+  PropertyIncomeScreen,
+} from '../screens/income/IncomeScreen'
+import { DepositsScreen } from '../screens/more/DepositsScreen'
 import { MoreScreen } from '../screens/more/MoreScreen'
 import { PaymentForm } from '../screens/payments/PaymentForm'
 import { PaymentScreen } from '../screens/payments/PaymentScreen'
@@ -29,8 +36,11 @@ export function Screen({ route }: { route: Route }) {
   if (section === 'immobili') return <Properties route={route} />
   if (section === 'inquilini') return <Tenants route={route} />
   if (section === 'pagamenti') return <Payments route={route} />
-  if (section === 'altro') return <MoreScreen />
-  return <h1>In preparazione</h1>
+  if (section === 'incassi') return <Income route={route} />
+  if (section === 'altro') {
+    return route.path[1] === 'cauzioni' ? <DepositsScreen /> : <MoreScreen />
+  }
+  return <HomeScreen />
 }
 
 function Properties({ route }: { route: Route }) {
@@ -61,6 +71,17 @@ function Tenants({ route }: { route: Route }) {
   const tenancy = listTenancies(db, today, { id: Number(item) })[0]
   if (!tenancy) return <NotFound what="Inquilino" />
   return page === 'modifica' ? <EditTenantForm tenancy={tenancy} /> : <TenantScreen tenancy={tenancy} />
+}
+
+function Income({ route }: { route: Route }) {
+  const { today } = useApp()
+  const [, view, item = ''] = route.path
+  const year = Number(route.query.get('anno')) || Number(today.slice(0, 4))
+  if (view === 'mese' && /^\d{4}-(0[1-9]|1[0-2])$/.test(item)) {
+    return <MonthIncomeScreen month={`${item}-01`} />
+  }
+  if (view === 'immobile') return <PropertyIncomeScreen propertyId={Number(item)} year={year} />
+  return <IncomeScreen year={year} />
 }
 
 function Payments({ route }: { route: Route }) {
