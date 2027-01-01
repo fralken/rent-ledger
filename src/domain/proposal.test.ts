@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { addTenancy, openTestDatabase, proposedParts } from '../db/testDatabase'
 import { listCharges, tenancyBalance } from './allocations'
 import { syncRent } from './charges'
-import { depositHeld, recordPayment, replacePayment, returnDeposit } from './payments'
+import { depositHeld, recordPayment, removePayment, replacePayment, returnDeposit } from './payments'
 import { depositMissing, proposePayment } from './proposal'
 
 const setup = (values?: Parameters<typeof addTenancy>[1]) => {
@@ -67,6 +67,22 @@ describe('a payment proposal', () => {
     ])
   })
 
+  it('takes from the deposit no more than what is held', () => {
+    const { db, tenancyId, pay } = setup({ agreed_deposit: 50000 })
+    pay(50000)
+    syncRent(db, tenancyId, '2030-01-01')
+    const { amount, lines } = proposePayment(db, {
+      tenancyIds: [tenancyId],
+      amount: null,
+      fromDeposit: true,
+    })
+    expect(amount).toBe(50000)
+    expect(lines.map(({ part }) => [part.to, part.amount])).toEqual([
+      ['rent', 50000],
+      ['credit', 0],
+    ])
+  })
+
   it('shows what stays unpaid', () => {
     const { db, tenancyId } = setup()
     syncRent(db, tenancyId, '2030-02-01')
@@ -87,6 +103,33 @@ describe('months in a payment', () => {
       })
     expect(pay).toThrow('month-not-charged')
     expect(listCharges(db)).toEqual([])
+  })
+})
+
+describe('deleting a payment made in advance', () => {
+  const inAdvance = () => {
+    const { db, tenancyId, pay } = setup()
+    syncRent(db, tenancyId, '2030-01-01')
+    const advance = { [tenancyId]: '2030-04-01' }
+    const { amount, lines } = proposePayment(db, { tenancyIds: [tenancyId], amount: null, advance })
+    const parts = lines.map(({ part }) => part).filter((part) => part.amount > 0)
+    const id = recordPayment(db, { date: '2030-01-02', amount, method: 'cash', parts })
+    const months = () => listCharges(db, { tenancyId }).map((c) => c.period_from!.slice(5, 7))
+    return { db, id, pay, months }
+  }
+
+  it('forgets the months charged for it', () => {
+    const { db, id, months } = inAdvance()
+    expect(months()).toEqual(['01', '02', '03', '04'])
+    removePayment(db, id)
+    expect(months()).toEqual(['01'])
+  })
+
+  it('keeps the months covered by another payment', () => {
+    const { db, id, pay, months } = inAdvance()
+    pay(70000)
+    removePayment(db, id)
+    expect(months()).toEqual(['01', '02'])
   })
 })
 

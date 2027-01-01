@@ -62,8 +62,6 @@ interface Tenant {
   share?: string
   /** Fields by label, filled in as they are. */
   more?: Record<string, string>
-  /** Options to press, by label. */
-  choices?: string[]
 }
 
 export async function addTenant(page: Page, tenant: Tenant) {
@@ -73,7 +71,6 @@ export async function addTenant(page: Page, tenant: Tenant) {
   await page.getByLabel('Immobile').selectOption(tenant.property)
   await page.getByLabel('Canone mensile').fill(tenant.rent)
   if (tenant.share) await page.getByLabel('Quota bollette (%)').fill(tenant.share)
-  for (const choice of tenant.choices ?? []) await page.getByText(choice, { exact: true }).click()
   for (const [label, value] of Object.entries(tenant.more ?? {})) {
     await page.getByLabel(label, { exact: true }).fill(value)
   }

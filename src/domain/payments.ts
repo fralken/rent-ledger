@@ -3,6 +3,7 @@ import type { IsoDate, IsoMonth, Row } from '../db/schema'
 import { allocate, applyCredit, listCharges } from './allocations'
 import { syncRent } from './charges'
 import { RuleError } from './errors'
+import { chargeUntil } from './upkeep'
 
 /**
  * One piece of a payment: a charge, the rent of a month, the tenancy's deposit, or its credit.
@@ -144,6 +145,7 @@ export function returnDeposit(
 
 /** Returns the tenancies whose deposit is affected, to be checked with requireDeposits. */
 function deletePayment(db: Database, paymentId: number): number[] {
+  const payment = db.row('payment', paymentId)
   const allocations = db.all<Row<'payment_allocation'>>(
     'SELECT * FROM payment_allocation WHERE payment_id = ?',
     [paymentId],
@@ -159,7 +161,30 @@ function deletePayment(db: Database, paymentId: number): number[] {
   for (const tenancyId of new Set(allocations.map((entry) => entry.tenancy_id))) {
     applyCredit(db, tenancyId)
   }
+  for (const tenancyId of new Set(allocations.map((entry) => entry.tenancy_id))) {
+    const covered = allocations.map((entry) => entry.charge_id)
+    dropAdvance(db, tenancyId, covered, chargeUntil(payment.date))
+  }
   return movements.map((movement) => movement.tenancy_id)
+}
+
+/**
+ * Removes the months that were charged only because the deleted payment came in advance:
+ * the last ones, not yet due back then and with nothing else paid on them.
+ */
+function dropAdvance(
+  db: Database,
+  tenancyId: number,
+  covered: (number | null)[],
+  until: IsoDate,
+): void {
+  const rents = listCharges(db, { tenancyId }).filter((charge) => charge.kind === 'rent')
+  const kept = rents.findLastIndex(
+    (charge) => charge.paid > 0 || charge.manual === 1 || charge.due_date <= until,
+  )
+  const extra = rents.slice(kept + 1)
+  if (!extra.some((charge) => covered.includes(charge.id))) return
+  for (const { id } of extra) db.remove('charge', id)
 }
 
 function requireDeposits(db: Database, tenancyIds: number[]): void {

@@ -48,7 +48,11 @@ export class AppDatabase {
   /** Does everything in `action` or nothing, then starts saving. */
   change<T>(action: (db: Database) => T): T {
     if (!this.session.canEdit) throw new Error('The database is open read-only')
-    const result = this.db.transaction(() => action(this.db))
+    const result = this.db.transaction(() => {
+      const value = action(this.db)
+      chargeRentDue(this.db, this.day)
+      return value
+    })
     this.bytes = this.db.export()
     void this.session.change(this.bytes)
     return result

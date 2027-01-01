@@ -1,6 +1,8 @@
 import type { Row } from '../db/schema'
-import { listTenancies } from '../domain/overview'
+import { listPayments, listTenancies } from '../domain/overview'
 import { MoreScreen } from '../screens/more/MoreScreen'
+import { PaymentForm } from '../screens/payments/PaymentForm'
+import { PaymentScreen } from '../screens/payments/PaymentScreen'
 import { PropertiesScreen } from '../screens/properties/PropertiesScreen'
 import { PropertyForm } from '../screens/properties/PropertyForm'
 import { PropertyScreen } from '../screens/properties/PropertyScreen'
@@ -26,6 +28,7 @@ export function Screen({ route }: { route: Route }) {
   }
   if (section === 'immobili') return <Properties route={route} />
   if (section === 'inquilini') return <Tenants route={route} />
+  if (section === 'pagamenti') return <Payments route={route} />
   if (section === 'altro') return <MoreScreen />
   return <h1>In preparazione</h1>
 }
@@ -58,4 +61,18 @@ function Tenants({ route }: { route: Route }) {
   const tenancy = listTenancies(db, today, { id: Number(item) })[0]
   if (!tenancy) return <NotFound what="Inquilino" />
   return page === 'modifica' ? <EditTenantForm tenancy={tenancy} /> : <TenantScreen tenancy={tenancy} />
+}
+
+function Payments({ route }: { route: Route }) {
+  const { db } = useApp()
+  const [, item, page] = route.path
+  if (item === 'nuovo') {
+    const tenancyId = Number(route.query.get('inquilino')) || null
+    return (
+      <PaymentForm key={tenancyId} tenancyId={tenancyId} withDeposit={route.query.has('cauzione')} />
+    )
+  }
+  const payment = listPayments(db, { id: Number(item) })[0]
+  if (!payment) return <NotFound what="Pagamento" />
+  return page === 'correggi' ? <PaymentForm replacing={payment} /> : <PaymentScreen payment={payment} />
 }

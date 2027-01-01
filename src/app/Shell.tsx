@@ -95,6 +95,11 @@ export function Shell({ app, onClose }: Props) {
         <header className="bar">
           <strong>Affitti</strong>
           <SavedBadge snapshot={snapshot.file} />
+          {snapshot.canEdit && section !== 'pagamenti' && (
+            <a className="button primary" href="#/pagamenti/nuovo">
+              Registra pagamento
+            </a>
+          )}
         </header>
         <nav aria-label="Sezioni">
           {SECTIONS.map(({ path, label, icon }) => (

@@ -1,6 +1,6 @@
 import type { Database } from '../db/database'
 import type { ChargeKind, IsoDate, IsoMonth } from '../db/schema'
-import { listCharges, tenancyBalance } from './allocations'
+import { listCharges } from './allocations'
 import { syncRent } from './charges'
 import { RuleError } from './errors'
 import { depositHeld, removePayment, type PaymentPart } from './payments'
@@ -31,6 +31,8 @@ export interface ProposalOptions {
   advance?: Record<number, IsoMonth>
   /** Also propose the deposit when the amount is null. */
   withDeposit?: boolean
+  /** The money comes from the deposits: they are not proposed, and they limit the amount. */
+  fromDeposit?: boolean
   /** The payment being corrected: computed as if it did not exist. */
   replacing?: number
 }
@@ -80,7 +82,7 @@ export function proposePayment(db: Database, options: ProposalOptions): Proposal
 
     let depositsDue = 0
     for (const tenancyId of tenancyIds) {
-      const due = depositMissing(db, tenancyId)
+      const due = options.fromDeposit ? 0 : depositMissing(db, tenancyId)
       if (due === 0) continue
       depositsDue += due
       lines.push({
@@ -90,7 +92,9 @@ export function proposePayment(db: Database, options: ProposalOptions): Proposal
       })
     }
 
-    const amount = options.amount ?? chargesDue + (options.withDeposit ? depositsDue : 0)
+    const all = chargesDue + (options.withDeposit ? depositsDue : 0)
+    const held = tenancyIds.reduce((total, id) => total + depositHeld(db, id), 0)
+    const amount = options.amount ?? (options.fromDeposit ? Math.min(all, held) : all)
     let left = amount
     for (const line of lines) {
       line.part.amount = Math.min(left, line.due!)
@@ -115,9 +119,3 @@ function removeForPreview(db: Database, paymentId: number): void {
     if (!(error instanceof RuleError && error.code === 'deposit-already-used')) throw error
   }
 }
-
-/** What a payer can use to pay: shown next to the methods. */
-export const availableFor = (db: Database, tenancyId: number) => ({
-  deposit: depositHeld(db, tenancyId),
-  credit: tenancyBalance(db, tenancyId).credit,
-})
