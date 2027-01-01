@@ -1,7 +1,7 @@
 import { useApp } from '../../app/context'
 import { monthOf } from '../../domain/dates'
 import { listTodos, monthSummary, type Todo } from '../../domain/overview'
-import { capitalize, formatDate, formatMoney, formatMonth } from '../../ui/format'
+import { capitalize, formatDate, formatMoney, formatMonth, formatNearDate } from '../../ui/format'
 import { ListRow, Section } from '../../ui/parts'
 
 const TODO_LABELS: Record<Exclude<Todo['kind'], 'unpaid'>, string> = {
@@ -69,9 +69,9 @@ export function HomeScreen() {
                 <>
                   {formatMoney(todo.amount)}
                   {todo.overdue > 0 ? (
-                    <span className="tag due">Scaduto dal {formatDate(todo.since)}</span>
+                    <span className="tag due">Scaduto dal {formatNearDate(todo.since, today)}</span>
                   ) : (
-                    <span className="tag">Entro il {formatDate(todo.since)}</span>
+                    <span className="tag">Entro il {formatNearDate(todo.since, today)}</span>
                   )}
                 </>
               }

@@ -7,7 +7,7 @@ reminders, end-of-tenancy settlements and a monthly summary for the owner.
 - **Your data stays yours.** The database is one SQLite file in your own Google Drive.
 - The interface is in Italian. Messages to tenants can be in Italian or English.
 
-Status: building the main screens. See [docs/plan.md](docs/plan.md) for what comes next.
+Status: properties, tenants, payments, income and deposits work. Bills are typed in by hand. See [docs/plan.md](docs/plan.md) for what comes next.
 
 ## Development
 

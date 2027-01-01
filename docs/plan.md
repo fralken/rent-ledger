@@ -53,6 +53,10 @@ If a decision proves wrong or is missing, stop and go back to planning.
 - Credit always pays the oldest unpaid charge of the same tenancy. When a charge gets smaller,
   the excess of the latest payment goes back to credit.
 - The parts of a payment, deposit included, always add up to its amount.
+- Months paid in advance are charged when the payment is recorded. Deleting it removes them,
+  unless another payment covers them.
+- `chargeRentDue` runs on opening and after every change, so charges always match the day.
+- A bill is split by each tenant's share and by the days spent in the property during its period.
 - Broken rules throw `RuleError`: the screens pick the message from its code.
 
 ## Phases

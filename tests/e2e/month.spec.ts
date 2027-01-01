@@ -62,7 +62,7 @@ test('a full month: bills, payments in cash and by transfer, a late tenant, tota
   await section(page, 'Home')
   await expect(month).toContainText('Incassato690,00')
   await expect(month).toContainText('Manca580,00')
-  await expect(row(page, 'Carlo')).toContainText('Scaduto dal 1 mar 2030')
+  await expect(row(page, 'Carlo')).toContainText('Scaduto dal 1 mar')
   await expect(row(page, 'Bruna')).toHaveCount(0)
 
   await section(page, 'Incassi')

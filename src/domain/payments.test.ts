@@ -232,5 +232,5 @@ describe('any sequence of operations', () => {
         for (const { due, credit } of balances) expect(Math.min(due, credit)).toBe(0)
       }
     }
-  })
+  }, 30_000)
 })

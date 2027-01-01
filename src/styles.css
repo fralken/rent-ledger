@@ -200,6 +200,11 @@ button.primary,
   font-size: 1.1rem;
 }
 
+/* Room to scroll what a message at the bottom would cover. */
+.shell > main {
+  padding-bottom: 6rem;
+}
+
 .shell > main:focus {
   outline: none;
 }
@@ -518,8 +523,8 @@ dialog::backdrop {
   display: grid;
   justify-items: end;
   flex: none;
-  max-width: 50%;
   text-align: end;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
@@ -575,7 +580,7 @@ dialog::backdrop {
   padding: 1rem;
 }
 
-.group legend {
+.group > legend {
   font-weight: 600;
   padding: 0 0.5rem;
 }
