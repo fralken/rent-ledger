@@ -62,14 +62,13 @@ If a decision proves wrong or is missing, stop and go back to planning.
 2. **Google Drive.** `src/storage/StorageAdapter.ts`, `googleDrive.ts`, `localFile.ts`, `lock.ts`,
    and a temporary screen to try them. Pass the `VITE_GOOGLE_*` variables to the CI build.
    The rules on locking, saving and backup are in `session.ts`, the same for every adapter.
-   `src/trial/` is temporary and uses files with other names: phase 4 replaces it.
    Verify with two real accounts, on computer and phone: create, share, open, lock, force unlock,
    conflict, restore. Check how often Google asks to sign in again. If this fails, replan.
 3. **Database and rules.** `src/db/database.ts`, `migrations.ts`, `schema.ts`,
    `src/domain/charges.ts`, `payments.ts`, `allocations.ts`. Verify with unit tests: one payment
    over several months and people, credit carried forward, rent change.
 4. **Main screens.** `src/screens/`: home, properties, tenants, record payment, income, deposits.
-   Connect `Session` and `Database` (`src/db/loadSqlJs.ts`) and remove `src/trial/`.
+   Details in [phase-4.md](phase-4.md).
    Check here that a property has at most 4 active tenancies: the database does not.
    Verify: a full month entered from computer and phone.
 5. **Bills.** `src/bills/extract.ts`, `rules.ts`, `match.ts`, `split.ts`, `src/mail/gmail.ts`.

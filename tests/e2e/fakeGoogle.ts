@@ -3,7 +3,7 @@ import type { BrowserContext, Route } from '@playwright/test'
 interface FakeFile {
   id: string
   name: string
-  content: string
+  content: Buffer
   revision: number
   appProperties: Record<string, string>
   /** Users whose app can open the file: who created it, and who picked it. */
@@ -90,7 +90,7 @@ export class FakeGoogle {
     const file = this.files.get(id)
     if (!file?.granted.has(name)) return route.fulfill({ status: 404, body: 'not found' })
     if (request.method() === 'PATCH' && pathname.startsWith('/upload/')) {
-      file.content = request.postData() ?? ''
+      file.content = request.postDataBuffer() ?? Buffer.alloc(0)
       file.revision++
     } else if (request.method() === 'PATCH') {
       const { appProperties } = request.postDataJSON() as {
@@ -117,15 +117,20 @@ export class FakeGoogle {
     const id = `file-${this.nextId++}`
     const contentType = request.headers()['content-type'] ?? ''
     if (!contentType.startsWith('multipart/related')) return { id: `folder-${id}` }
-    const body = (request.postDataBuffer() ?? Buffer.from('')).toString('utf8')
-    const boundary = contentType.split('boundary=')[1]!
-    const [metadata, content] = body
-      .split(`--${boundary}`)
-      .slice(1, 3)
-      .map((part) => part.slice(part.indexOf('\r\n\r\n') + 4, -2))
-    const { name, appProperties } = JSON.parse(metadata!) as FakeFile
+    // Each part is: headers, an empty line, content, a line break and the boundary.
+    const body = request.postDataBuffer()!
+    const boundary = `--${contentType.split('boundary=')[1]!}`
+    const parts: Buffer[] = []
+    for (let start = body.indexOf(boundary); ; ) {
+      const end = body.indexOf(boundary, start + boundary.length)
+      if (end < 0) break
+      const content = body.indexOf('\r\n\r\n', start) + 4
+      parts.push(body.subarray(content, end - 2))
+      start = end
+    }
+    const { name, appProperties } = JSON.parse(parts[0]!.toString('utf8')) as FakeFile
     const granted = new Set([user])
-    this.files.set(id, { id, name, appProperties, content: content!, revision: 1, granted })
+    this.files.set(id, { id, name, appProperties, content: parts[1]!, revision: 1, granted })
     return { id }
   }
 }

@@ -11,17 +11,35 @@ import { getToken, hasToken, signIn } from '../storage/googleAuth'
 import { pickDriveFiles } from '../storage/googlePicker'
 import { openLocalFolder, pickLocalFolder } from '../storage/localFile'
 import { indexedDbStore } from '../storage/localStore'
-import type { StorageAdapter } from '../storage/StorageAdapter'
-import { encodeNotes, trialFiles } from './trialData'
+import type { FileNames, StorageAdapter } from '../storage/StorageAdapter'
+import { FormError } from '../ui/messages'
+import { Database } from '../db/database'
+import { loadSqlJs } from '../db/loadSqlJs'
+
+export const databaseFiles: FileNames = {
+  folder: 'Affitti',
+  main: 'affitti.db',
+  backup: 'affitti.backup.db',
+}
 
 export const store = indexedDbStore()
+
+/** An empty database. Nobody is named: it has no changes to sign yet. */
+async function emptyDatabase(): Promise<Uint8Array> {
+  const db = Database.open(await loadSqlJs(), null, { user: { id: '', name: '' } })
+  try {
+    return db.export()
+  } finally {
+    db.close()
+  }
+}
 
 /** What this device remembers, so that the next time one click is enough. */
 export type SavedConnection =
   | { kind: 'drive'; files: DriveFiles; email: string }
   | { kind: 'local'; folder: FileSystemDirectoryHandle }
 
-const KEY = 'trial-connection'
+const KEY = 'connection'
 
 export const loadConnection = () => store.get<SavedConnection>(KEY)
 export const forgetConnection = () => store.delete(KEY)
@@ -44,7 +62,7 @@ async function connectDrive(files: DriveFiles): Promise<StorageAdapter> {
 
 export async function createOnDrive(): Promise<StorageAdapter> {
   await signIn()
-  return connectDrive(await createDriveFiles(getToken, trialFiles, encodeNotes([])))
+  return connectDrive(await createDriveFiles(getToken, databaseFiles, await emptyDatabase()))
 }
 
 /** Returns null when the user has to choose the files. */
@@ -66,8 +84,8 @@ export async function pickOnDrive(already: Partial<DriveFiles>): Promise<PickRes
   if (!ids) return { status: 'cancelled' }
   const picked = await identifyDriveFiles(getToken, ids)
   if (!picked.mainId && !picked.backupId) {
-    throw new WrongFilesError(
-      `Questo file non è un database. Scegli ${trialFiles.main} o ${trialFiles.backup}.`,
+    throw new FormError(
+      `Questo file non è un database. Scegli ${databaseFiles.main} o ${databaseFiles.backup}.`,
     )
   }
   const files = {
@@ -81,18 +99,15 @@ export async function pickOnDrive(already: Partial<DriveFiles>): Promise<PickRes
 
 export async function openFromFolder(): Promise<StorageAdapter> {
   const folder = await pickLocalFolder()
-  const adapter = await openLocalFolder(folder, trialFiles, encodeNotes([]))
+  const adapter = await openLocalFolder(folder, databaseFiles, await emptyDatabase())
   await store.set(KEY, { kind: 'local', folder } satisfies SavedConnection)
   return adapter
 }
 
 export async function reconnect(connection: SavedConnection): Promise<StorageAdapter> {
   if (connection.kind === 'local') {
-    return openLocalFolder(connection.folder, trialFiles, encodeNotes([]))
+    return openLocalFolder(connection.folder, databaseFiles, await emptyDatabase())
   }
   await signIn(connection.email)
   return connectDrive(connection.files)
 }
-
-/** Its message is shown to the user as it is. */
-export class WrongFilesError extends Error {}

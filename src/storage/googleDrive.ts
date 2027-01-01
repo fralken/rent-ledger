@@ -5,6 +5,10 @@ import type { FileNames, FileState, StorageAdapter, User } from './StorageAdapte
 const API = 'https://www.googleapis.com/drive/v3'
 const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3'
 
+const MIME_TYPE = 'application/vnd.sqlite3'
+/** Marks our files in Drive. Files without it, such as those of older trials, are ignored. */
+const FORMAT = 'sqlite'
+
 export interface DriveFiles {
   mainId: string
   backupId: string
@@ -59,7 +63,7 @@ async function createFile(
   const body = new Blob([
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
     JSON.stringify(metadata),
-    `\r\n--${boundary}\r\nContent-Type: ${String(metadata.mimeType)}\r\n\r\n`,
+    `\r\n--${boundary}\r\nContent-Type: ${MIME_TYPE}\r\n\r\n`,
     content as Uint8Array<ArrayBuffer>,
     `\r\n--${boundary}--`,
   ])
@@ -86,7 +90,12 @@ export async function createDriveFiles(
   const create = (name: string, role: Role) =>
     createFile(
       getToken,
-      { name, mimeType: names.mimeType, parents: [folderId], appProperties: { role, database } },
+      {
+        name,
+        mimeType: MIME_TYPE,
+        parents: [folderId],
+        appProperties: { format: FORMAT, role, database },
+      },
       content,
     )
   const mainId = await create(names.main, 'main')
@@ -96,7 +105,10 @@ export async function createDriveFiles(
 
 /** Recognises the files by their hidden role, even if they were renamed. */
 function sortByRole(files: DriveFile[]): Partial<DriveFiles> {
-  const find = (role: Role) => files.find((file) => file.appProperties?.role === role)?.id
+  const find = (role: Role) =>
+    files.find(
+      ({ appProperties }) => appProperties?.format === FORMAT && appProperties.role === role,
+    )?.id
   return { mainId: find('main'), backupId: find('backup') }
 }
 
@@ -178,7 +190,11 @@ export function googleDriveAdapter(
     const response = await request(
       getToken,
       `${UPLOAD_API}/files/${id}?uploadType=media&fields=headRevisionId`,
-      { method: 'PATCH', body: bytes as Uint8Array<ArrayBuffer> },
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': MIME_TYPE },
+        body: bytes as Uint8Array<ArrayBuffer>,
+      },
     )
     return ((await response.json()) as DriveFile).headRevisionId
   }

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { addProperty, click, saved, section } from './helpers'
 
 test('works with a folder on this computer', async ({ page }) => {
   // The browser's private folder stands in for the one the user would choose.
@@ -6,12 +7,12 @@ test('works with a folder on this computer', async ({ page }) => {
     window.showDirectoryPicker = () => navigator.storage.getDirectory()
   })
   await page.goto('./')
-  await page.getByRole('button', { name: 'Usa una cartella' }).click()
-  await page.getByLabel('Nuova nota').fill('Nota locale')
-  await page.getByRole('button', { name: 'Aggiungi' }).click()
-  await expect(page.getByRole('status')).toHaveText('Salvato')
+  await click(page, 'Usa una cartella')
+  await addProperty(page, 'Mansarda')
+  await saved(page)
 
   await page.reload()
-  await page.getByRole('button', { name: 'Apri il database' }).click()
-  await expect(page.getByText('Nota locale')).toBeVisible()
+  await click(page, 'Apri il database')
+  await section(page, 'Immobili')
+  await expect(page.getByText('Mansarda')).toBeVisible()
 })

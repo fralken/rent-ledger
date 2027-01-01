@@ -19,3 +19,14 @@ export function lastDayOf(month: IsoMonth): IsoDate {
   const days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0))
   return `${month.slice(0, 8)}${pad(days.getUTCDate())}`
 }
+
+export function addDays(date: IsoDate, count: number): IsoDate {
+  const day = new Date(`${date}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() + count)
+  return day.toISOString().slice(0, 10)
+}
+
+/** Today where the user is. */
+export function today(now = new Date()): IsoDate {
+  return `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}

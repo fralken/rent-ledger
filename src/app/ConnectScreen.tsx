@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isGoogleConfigured } from '../config'
-import { AuthError, CancelledError, NotFoundError, OfflineError } from '../storage/errors'
+import { loadSqlJs } from '../db/loadSqlJs'
 import { prepareSignIn } from '../storage/googleAuth'
 import { canUseLocalFolder } from '../storage/localFile'
 import type { DriveFiles } from '../storage/googleDrive'
@@ -9,6 +9,7 @@ import { Session } from '../storage/session'
 import type { StorageAdapter } from '../storage/StorageAdapter'
 import {
   createOnDrive,
+  databaseFiles,
   forgetConnection,
   getSessionId,
   loadConnection,
@@ -17,28 +18,20 @@ import {
   pickOnDrive,
   reconnect,
   store,
-  WrongFilesError,
   type SavedConnection,
 } from './connection'
-import { formatTime } from './format'
-import { trialFiles } from './trialData'
-import { TrialNotes } from './TrialNotes'
+import { describeError } from '../ui/messages'
+import { formatTime } from '../ui/format'
+import { AppDatabase } from './AppDatabase'
 
-function describeError(error: unknown): string {
-  if (error instanceof WrongFilesError) return error.message
-  if (error instanceof CancelledError) return 'Accesso annullato.'
-  if (error instanceof AuthError) return 'L’accesso è scaduto: riprova.'
-  if (error instanceof NotFoundError)
-    return 'Il database non si trova, oppure non è condiviso con questo account.'
-  if (error instanceof OfflineError) return 'Google Drive non risponde. Controlla la connessione.'
-  console.error(error)
-  return `Qualcosa non ha funzionato: ${error instanceof Error ? error.message : String(error)}`
+interface Props {
+  onOpen: (app: AppDatabase) => void
 }
 
-export function TrialApp() {
+/** Chooses and opens the database, and handles someone else using it. */
+export function ConnectScreen({ onOpen }: Props) {
   const [connection, setConnection] = useState<SavedConnection | null | undefined>()
   const [adapter, setAdapter] = useState<StorageAdapter | null>(null)
-  const [session, setSession] = useState<Session | null>(null)
   const [lock, setLock] = useState<Lock | null>(null)
   /** Set while the user is choosing the files in Drive, with the ones chosen so far. */
   const [picked, setPicked] = useState<Partial<DriveFiles> | null>(null)
@@ -69,7 +62,13 @@ export function TrialApp() {
     const result = await Session.open({ adapter: from, sessionId: getSessionId(), store, ...options })
     setAdapter(from)
     setLock(result.status === 'in-use' ? result.lock : null)
-    setSession(result.status === 'open' ? result.session : null)
+    if (result.status === 'in-use') return
+    try {
+      onOpen(new AppDatabase(await loadSqlJs(), result.session, from.user))
+    } catch (reason) {
+      await result.session.close().catch(() => {})
+      throw reason
+    }
   }
 
   const openConnected = async (connected: StorageAdapter) => {
@@ -95,22 +94,11 @@ export function TrialApp() {
       if (result.status === 'incomplete') setPicked(result.files)
     })
 
-  const close = () =>
-    run(async () => {
-      await session?.close()
-      setSession(null)
-    })
-
   if (connection === undefined) return null
-
-  if (session && adapter) {
-    return <TrialNotes session={session} user={adapter.user} onClose={close} />
-  }
 
   return (
     <main className="page">
       <h1>Affitti</h1>
-      <p className="muted">Prova del collegamento: i dati inseriti qui sono solo di prova.</p>
 
       {lock && adapter ? (
         <section className="card" aria-label="Database in uso">
@@ -177,10 +165,10 @@ export function TrialApp() {
           </p>
           <ul className="files">
             <li>
-              {picked.mainId ? '✓' : '○'} {trialFiles.main}
+              {picked.mainId ? '✓' : '○'} {databaseFiles.main}
             </li>
             <li>
-              {picked.backupId ? '✓' : '○'} {trialFiles.backup}
+              {picked.backupId ? '✓' : '○'} {databaseFiles.backup}
             </li>
           </ul>
           <div className="actions">

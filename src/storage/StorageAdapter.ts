@@ -33,5 +33,4 @@ export interface FileNames {
   folder: string
   main: string
   backup: string
-  mimeType: string
 }

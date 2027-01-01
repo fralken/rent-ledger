@@ -6,7 +6,8 @@ const url = 'http://localhost:4180/rent-ledger/'
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
-  use: { baseURL: url, trace: 'retain-on-failure' },
+  timeout: 20_000,
+  use: { baseURL: url, actionTimeout: 5_000, trace: 'retain-on-failure' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },

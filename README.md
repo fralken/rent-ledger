@@ -7,7 +7,7 @@ reminders, end-of-tenancy settlements and a monthly summary for the owner.
 - **Your data stays yours.** The database is one SQLite file in your own Google Drive.
 - The interface is in Italian. Messages to tenants can be in Italian or English.
 
-Status: storage on Google Drive, with a temporary trial screen. See [docs/plan.md](docs/plan.md) for what comes next.
+Status: building the main screens. See [docs/plan.md](docs/plan.md) for what comes next.
 
 ## Development
 
