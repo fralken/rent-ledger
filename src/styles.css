@@ -430,3 +430,152 @@ dialog p {
 dialog::backdrop {
   background: rgb(0 0 0 / 0.5);
 }
+
+.title h2 {
+  font-size: 1.2rem;
+}
+
+.section {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  min-width: 0;
+}
+
+.section > p,
+.section > div > p {
+  margin: 0;
+}
+
+.row {
+  padding: 0 !important;
+}
+
+.row > * {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.625rem 1rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+.list > .row:first-child > * {
+  border-radius: 0.7rem 0.7rem 0 0;
+}
+
+.list > .row:last-child > * {
+  border-radius: 0 0 0.7rem 0.7rem;
+}
+
+.list > .row:only-child > * {
+  border-radius: 0.7rem;
+}
+
+.row > a:hover,
+.row > button:hover {
+  background: var(--soft);
+}
+
+.row > :focus-visible {
+  outline-offset: -3px;
+}
+
+.row-text {
+  display: grid;
+  min-width: 0;
+}
+
+.row-side {
+  display: grid;
+  justify-items: end;
+  flex: none;
+  max-width: 50%;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag {
+  font-size: 0.875rem;
+  border-radius: 1rem;
+  padding: 0 0.5rem;
+  background: var(--soft);
+}
+
+.tag.ok {
+  color: var(--accent);
+}
+
+.tag.due {
+  background: var(--warning);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem 1.5rem;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.figure {
+  display: grid;
+}
+
+.figure strong {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.group {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+
+.group legend {
+  font-weight: 600;
+  padding: 0 0.5rem;
+}
+
+.group p {
+  margin: 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+details > :not(summary) {
+  margin-top: 0.75rem;
+}
+
+summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  align-content: center;
+}

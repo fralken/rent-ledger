@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import type { IsoDate } from '../db/schema'
 import { describeError, FormError } from './messages'
 import { moneyToText, parseMoney } from './money'
@@ -86,13 +86,28 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   hint?: string
 }
 
+/** A label, its control and an explanation read after them. */
+function Labelled({ label, hint, children }: { label: string; hint?: string; children: (ids: { id: string; 'aria-describedby'?: string }) => ReactNode }) {
+  const id = useId()
+  const hintId = `${id}-hint`
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {children({ id, 'aria-describedby': hint ? hintId : undefined })}
+      {hint && (
+        <small id={hintId} className="muted">
+          {hint}
+        </small>
+      )}
+    </div>
+  )
+}
+
 export function Field({ label, hint, ...input }: FieldProps) {
   return (
-    <label className="field">
-      <span>{label}</span>
-      <input autoComplete="off" {...input} />
-      {hint && <small className="muted">{hint}</small>}
-    </label>
+    <Labelled label={label} hint={hint}>
+      {(ids) => <input autoComplete="off" {...ids} {...input} />}
+    </Labelled>
   )
 }
 
@@ -109,10 +124,9 @@ export function MoneyField({ cents, ...props }: FieldProps & { cents?: number })
 
 export function TextArea({ label, name, defaultValue }: { label: string; name: string; defaultValue?: string }) {
   return (
-    <label className="field">
-      <span>{label}</span>
-      <textarea name={name} rows={3} defaultValue={defaultValue} />
-    </label>
+    <Labelled label={label}>
+      {(ids) => <textarea {...ids} name={name} rows={3} defaultValue={defaultValue} />}
+    </Labelled>
   )
 }
 
@@ -170,16 +184,16 @@ interface SelectProps {
 
 export function Select({ label, options, onChange, hint, ...select }: SelectProps) {
   return (
-    <label className="field">
-      <span>{label}</span>
-      <select {...select} onChange={onChange && ((event) => onChange(event.target.value))}>
-        {options.map(([value, text]) => (
-          <option key={value} value={value}>
-            {text}
-          </option>
-        ))}
-      </select>
-      {hint && <small className="muted">{hint}</small>}
-    </label>
+    <Labelled label={label} hint={hint}>
+      {(ids) => (
+        <select {...ids} {...select} onChange={onChange && ((event) => onChange(event.target.value))}>
+          {options.map(([value, text]) => (
+            <option key={value} value={value}>
+              {text}
+            </option>
+          ))}
+        </select>
+      )}
+    </Labelled>
   )
 }

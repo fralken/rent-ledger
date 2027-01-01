@@ -10,6 +10,7 @@ export interface AppSnapshot {
   db: Database
   file: Snapshot
   canEdit: boolean
+  today: IsoDate
   /** Why the content read again cannot be opened. */
   failure: unknown
 }
@@ -102,6 +103,7 @@ export class AppDatabase {
       db: this.db,
       file: this.session.getSnapshot(),
       canEdit: this.session.canEdit && !this.failure,
+      today: this.day,
       failure: this.failure,
     }
   }

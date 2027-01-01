@@ -1,14 +1,61 @@
+import type { Row } from '../db/schema'
+import { listTenancies } from '../domain/overview'
+import { MoreScreen } from '../screens/more/MoreScreen'
 import { PropertiesScreen } from '../screens/properties/PropertiesScreen'
 import { PropertyForm } from '../screens/properties/PropertyForm'
-import { MoreScreen } from '../screens/more/MoreScreen'
+import { PropertyScreen } from '../screens/properties/PropertyScreen'
+import { SharedChargeForm } from '../screens/properties/SharedChargeForm'
+import { SupplyForm } from '../screens/properties/SupplyForm'
+import { EditTenantForm } from '../screens/tenants/EditTenantForm'
+import { NewTenantForm } from '../screens/tenants/NewTenantForm'
+import { TenantScreen } from '../screens/tenants/TenantScreen'
+import { TenantsScreen } from '../screens/tenants/TenantsScreen'
+import { NotFound } from '../ui/parts'
+import { useApp } from './context'
 import type { Route } from './router'
+
+/** Addresses that only make sense when the database can be changed. */
+const EDITING = new Set(['nuovo', 'modifica', 'bolletta', 'fornitura', 'correggi'])
 
 /** Picks the screen for an address. */
 export function Screen({ route }: { route: Route }) {
-  const [section, item] = route.path
-  if (section === 'immobili') {
-    return item === 'nuovo' ? <PropertyForm /> : <PropertiesScreen />
+  const { canEdit } = useApp()
+  const [section] = route.path
+  if (!canEdit && route.path.some((part) => EDITING.has(part))) {
+    return <p>In sola lettura non si possono fare modifiche.</p>
   }
+  if (section === 'immobili') return <Properties route={route} />
+  if (section === 'inquilini') return <Tenants route={route} />
   if (section === 'altro') return <MoreScreen />
   return <h1>In preparazione</h1>
+}
+
+function Properties({ route }: { route: Route }) {
+  const { db } = useApp()
+  const [, item, page, detail] = route.path
+  if (!item) return <PropertiesScreen />
+  if (item === 'nuovo') return <PropertyForm />
+  const property = db.first<Row<'property'>>('SELECT * FROM property WHERE id = ?', [Number(item)])
+  if (!property) return <NotFound what="Immobile" />
+  if (page === 'modifica') return <PropertyForm property={property} />
+  if (page === 'bolletta') return <SharedChargeForm property={property} />
+  if (page === 'fornitura') {
+    if (detail === 'nuova') return <SupplyForm property={property} />
+    const supply = db.first<Row<'supply'>>('SELECT * FROM supply WHERE id = ? AND property_id = ?', [
+      Number(detail),
+      property.id,
+    ])
+    return supply ? <SupplyForm property={property} supply={supply} /> : <NotFound what="Contratto di fornitura" />
+  }
+  return <PropertyScreen property={property} />
+}
+
+function Tenants({ route }: { route: Route }) {
+  const { db, today } = useApp()
+  const [, item, page] = route.path
+  if (!item) return <TenantsScreen />
+  if (item === 'nuovo') return <NewTenantForm propertyId={Number(route.query.get('immobile')) || null} />
+  const tenancy = listTenancies(db, today, { id: Number(item) })[0]
+  if (!tenancy) return <NotFound what="Inquilino" />
+  return page === 'modifica' ? <EditTenantForm tenancy={tenancy} /> : <TenantScreen tenancy={tenancy} />
 }
