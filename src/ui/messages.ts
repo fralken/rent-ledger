@@ -7,10 +7,18 @@ const RULES: Record<RuleCode, string> = {
   'split-does-not-match': 'La somma delle voci non corrisponde all’importo del pagamento.',
   'more-than-due': 'Una voce riceve più di quanto è dovuto.',
   'wrong-tenancy': 'Una voce appartiene a un altro inquilino.',
+  'month-not-charged': 'Un mese scelto è fuori dal periodo di affitto.',
   'not-enough-deposit': 'La cauzione rimasta non basta.',
   'deposit-already-used':
     'La cauzione arrivata con questo pagamento è già stata usata o restituita.',
   'not-first-of-month': 'Il canone può cambiare solo dal primo giorno del mese.',
+  'too-many-tenants': 'In questo immobile ci sono già 4 inquilini nello stesso periodo.',
+  'already-tenant': 'Questa persona è già inquilina di questo immobile nello stesso periodo.',
+  'end-before-start': 'La fine dell’affitto non può precedere l’inizio.',
+  'property-in-use': 'L’immobile ha inquilini o bollette: si può solo archiviare.',
+  'tenancy-in-use': 'Ci sono già pagamenti o cauzioni: segna la fine dell’affitto.',
+  'invalid-pod': 'Il POD non è valido: inizia con IT e ha 14 o 15 caratteri.',
+  'invalid-pdr': 'Il PDR non è valido: ha 14 cifre.',
 }
 
 /** An error caused by what the user typed. Its message is shown as it is. */

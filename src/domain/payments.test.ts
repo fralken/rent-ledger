@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Database } from '../db/database'
-import { addTenancy, openTestDatabase } from '../db/testDatabase'
+import { addTenancy, openTestDatabase, proposedParts } from '../db/testDatabase'
 import { listCharges, tenancyBalance } from './allocations'
 import { addCharge, changeTerms, removeCharge, setChargeAmount, syncRent } from './charges'
-import { depositHeld, recordPayment, removePayment, suggestParts } from './payments'
+import { depositHeld, recordPayment, removePayment } from './payments'
 
 const dues = (db: Database, tenancyId: number) =>
   listCharges(db, { tenancyId }).map((charge) => charge.due)
@@ -13,7 +13,7 @@ const pay = (db: Database, tenancyIds: number[], amount: number, date = '2030-01
     date,
     amount,
     method: 'transfer',
-    parts: suggestParts(db, tenancyIds, amount),
+    parts: proposedParts(db, tenancyIds, amount),
   })
 
 describe('one payment', () => {
@@ -32,7 +32,7 @@ describe('one payment', () => {
       payer_id: parent,
       receiver: 'Owner',
       account: 'Bank A',
-      parts: suggestParts(db, [first, second], 270000),
+      parts: proposedParts(db, [first, second], 270000),
     })
     expect([dues(db, first), dues(db, second)]).toEqual([[0, 0, 0], [0, 0, 0]])
     expect(db.all('SELECT count(*) AS n FROM payment')).toEqual([{ n: 1 }])
@@ -155,7 +155,7 @@ describe('deposit', () => {
         date: '2030-02-01',
         amount,
         method: 'deposit',
-        parts: suggestParts(db, [tenancyId], amount),
+        parts: proposedParts(db, [tenancyId], amount),
       })
     keep(35000)
     expect(dues(db, tenancyId)).toEqual([0, 0, 60000, 60000])

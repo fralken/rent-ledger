@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { addTenancy, openTestDatabase } from '../db/testDatabase'
+import { addTenancy, openTestDatabase, proposedParts } from '../db/testDatabase'
 import { listCharges, tenancyBalance } from './allocations'
 import { addCharge, changeTerms, removeCharge, setChargeAmount, syncRent } from './charges'
 import { addMonths, lastDayOf, monthsBetween } from './dates'
-import { recordPayment, suggestParts } from './payments'
+import { recordPayment } from './payments'
 
 const setup = (values?: Parameters<typeof addTenancy>[1]) => {
   const db = openTestDatabase()
@@ -11,7 +11,7 @@ const setup = (values?: Parameters<typeof addTenancy>[1]) => {
   const charges = () => listCharges(db, { tenancyId: tenancy })
   const months = () => charges().map((c) => [c.period_from!.slice(0, 7), c.amount])
   const pay = (amount: number, date = '2030-01-02') =>
-    recordPayment(db, { date, amount, method: 'cash', parts: suggestParts(db, [tenancy], amount) })
+    recordPayment(db, { date, amount, method: 'cash', parts: proposedParts(db, [tenancy], amount) })
   return { db, tenancy, charges, months, pay }
 }
 

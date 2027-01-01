@@ -1,6 +1,8 @@
 // Helpers for tests: a real SQLite database in memory, with made-up people.
 import initSqlJs from 'sql.js'
 import { changeTerms } from '../domain/charges'
+import type { PaymentPart } from '../domain/payments'
+import { proposePayment } from '../domain/proposal'
 import { Database } from './database'
 import type { Row } from './schema'
 
@@ -33,3 +35,9 @@ export function addTenancy(
   changeTerms(db, id, '2030-01-01', { rent, billShare: 10000 })
   return id
 }
+
+/** The split the app would propose. */
+export const proposedParts = (db: Database, tenancyIds: number[], amount: number): PaymentPart[] =>
+  proposePayment(db, { tenancyIds, amount })
+    .lines.map(({ part }) => part)
+    .filter((part) => part.amount > 0)

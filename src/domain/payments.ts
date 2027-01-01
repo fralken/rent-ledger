@@ -1,40 +1,22 @@
 import type { Database } from '../db/database'
-import type { Row } from '../db/schema'
+import type { IsoDate, IsoMonth, Row } from '../db/schema'
 import { allocate, applyCredit, listCharges } from './allocations'
+import { syncRent } from './charges'
 import { RuleError } from './errors'
 
-/** One piece of a payment: a charge, the tenancy's deposit, or its credit. */
+/**
+ * One piece of a payment: a charge, the rent of a month, the tenancy's deposit, or its credit.
+ * A month not charged yet is charged while recording the payment.
+ */
 export type PaymentPart = { tenancyId: number; amount: number } & (
   | { to: 'charge'; chargeId: number }
+  | { to: 'rent'; month: IsoMonth }
   | { to: 'deposit' }
   | { to: 'credit' }
 )
 
 export type NewPayment = Pick<Row<'payment'>, 'date' | 'amount' | 'method'> &
   Partial<Omit<Row<'payment'>, 'id'>> & { parts: PaymentPart[] }
-
-/**
- * Proposes how to split a payment made for one or more tenancies: oldest charges first, and on
- * the same day in the order the tenancies are given. What is left is credit of the first one.
- * To cover months not charged yet, call syncRent first.
- */
-export function suggestParts(db: Database, tenancyIds: number[], amount: number): PaymentPart[] {
-  const unpaid = tenancyIds
-    .flatMap((tenancyId) => listCharges(db, { tenancyId, unpaidOnly: true }))
-    .sort((a, b) => a.due_date.localeCompare(b.due_date)) // stable: keeps the order given
-  const parts: PaymentPart[] = []
-  let left = amount
-  for (const charge of unpaid) {
-    if (left === 0) break
-    const covered = Math.min(left, charge.due)
-    parts.push({ to: 'charge', tenancyId: charge.tenancy_id, chargeId: charge.id, amount: covered })
-    left -= covered
-  }
-  if (left > 0 && tenancyIds.length > 0) {
-    parts.push({ to: 'credit', tenancyId: tenancyIds[0]!, amount: left })
-  }
-  return parts
-}
 
 /** Deposit received and not yet returned or kept. */
 export function depositHeld(db: Database, tenancyId: number): number {
@@ -62,6 +44,12 @@ export function recordPayment(db: Database, { parts, ...payment }: NewPayment): 
   return db.transaction(() => {
     const paymentId = db.insert('payment', payment)
     const tenancyIds = [...new Set(parts.map((part) => part.tenancyId))]
+    for (const tenancyId of tenancyIds) {
+      const months = parts.flatMap((part) =>
+        part.to === 'rent' && part.tenancyId === tenancyId ? [part.month] : [],
+      )
+      if (months.length > 0) syncRent(db, tenancyId, months.sort().at(-1)!)
+    }
 
     if (payment.method === 'deposit') {
       for (const tenancyId of tenancyIds) {
@@ -90,13 +78,18 @@ export function recordPayment(db: Database, { parts, ...payment }: NewPayment): 
         })
         continue
       }
-      const chargeId = part.to === 'charge' ? part.chargeId : null
-      if (chargeId !== null) {
-        const charge = listCharges(db, { tenancyId: part.tenancyId }).find(
-          ({ id }) => id === chargeId,
+      let chargeId: number | null = null
+      if (part.to !== 'credit') {
+        const charge = listCharges(db, { tenancyId: part.tenancyId }).find((entry) =>
+          part.to === 'charge'
+            ? entry.id === part.chargeId
+            : entry.kind === 'rent' && entry.period_from === part.month,
         )
-        if (!charge) throw new RuleError('wrong-tenancy')
+        if (!charge) {
+          throw new RuleError(part.to === 'rent' ? 'month-not-charged' : 'wrong-tenancy')
+        }
         if (part.amount > charge.due) throw new RuleError('more-than-due')
+        chargeId = charge.id
       }
       allocate(db, { paymentId, tenancyId: part.tenancyId, chargeId, amount: part.amount })
     }
@@ -108,27 +101,69 @@ export function recordPayment(db: Database, { parts, ...payment }: NewPayment): 
 
 /** Deletes a payment recorded by mistake. What it covered is due again. */
 export function removePayment(db: Database, paymentId: number): void {
-  db.transaction(() => {
-    const allocations = db.all<Row<'payment_allocation'>>(
-      'SELECT * FROM payment_allocation WHERE payment_id = ?',
-      [paymentId],
-    )
-    const movements = db.all<Row<'deposit_movement'>>(
-      'SELECT * FROM deposit_movement WHERE payment_id = ?',
-      [paymentId],
-    )
-    for (const { id } of allocations) db.remove('payment_allocation', id)
-    for (const { id } of movements) db.remove('deposit_movement', id)
-    db.remove('payment', paymentId)
+  db.transaction(() => requireDeposits(db, deletePayment(db, paymentId)))
+}
 
-    if (movements.some(({ tenancy_id }) => depositHeld(db, tenancy_id) < 0)) {
-      throw new RuleError('deposit-already-used')
-    }
-    // Other payments may still have credit for the charges that are due again.
-    for (const tenancyId of new Set(allocations.map((entry) => entry.tenancy_id))) {
-      applyCredit(db, tenancyId)
+/** Records the payment again with another amount or split. Returns the new id. */
+export function replacePayment(db: Database, paymentId: number, payment: NewPayment): number {
+  return db.transaction(() => {
+    const tenancyIds = deletePayment(db, paymentId)
+    const id = recordPayment(db, payment)
+    requireDeposits(db, tenancyIds)
+    return id
+  })
+}
+
+/** Changes what does not affect the split. */
+export function updatePaymentDetails(
+  db: Database,
+  paymentId: number,
+  details: Pick<Row<'payment'>, 'date' | 'receiver' | 'account' | 'notes'>,
+): void {
+  db.transaction(() => {
+    db.update('payment', paymentId, details)
+    const movements = db.all<{ id: number }>(
+      'SELECT id FROM deposit_movement WHERE payment_id = ?',
+      [paymentId],
+    )
+    for (const { id } of movements) {
+      db.update('deposit_movement', id, { date: details.date, holder: details.receiver })
     }
   })
+}
+
+export function returnDeposit(
+  db: Database,
+  values: { tenancyId: number; date: IsoDate; amount: number; holder: string; notes: string },
+): number {
+  const { tenancyId, amount, ...rest } = values
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new RuleError('invalid-amount')
+  if (amount > depositHeld(db, tenancyId)) throw new RuleError('not-enough-deposit')
+  return db.insert('deposit_movement', { ...rest, tenancy_id: tenancyId, kind: 'returned', amount })
+}
+
+/** Returns the tenancies whose deposit is affected, to be checked with requireDeposits. */
+function deletePayment(db: Database, paymentId: number): number[] {
+  const allocations = db.all<Row<'payment_allocation'>>(
+    'SELECT * FROM payment_allocation WHERE payment_id = ?',
+    [paymentId],
+  )
+  const movements = db.all<Row<'deposit_movement'>>(
+    'SELECT * FROM deposit_movement WHERE payment_id = ?',
+    [paymentId],
+  )
+  for (const { id } of allocations) db.remove('payment_allocation', id)
+  for (const { id } of movements) db.remove('deposit_movement', id)
+  db.remove('payment', paymentId)
+  // Other payments may still have credit for the charges that are due again.
+  for (const tenancyId of new Set(allocations.map((entry) => entry.tenancy_id))) {
+    applyCredit(db, tenancyId)
+  }
+  return movements.map((movement) => movement.tenancy_id)
+}
+
+function requireDeposits(db: Database, tenancyIds: number[]): void {
+  if (tenancyIds.some((id) => depositHeld(db, id) < 0)) throw new RuleError('deposit-already-used')
 }
 
 const isMoney = (method: Row<'payment'>['method']) => method === 'cash' || method === 'transfer'

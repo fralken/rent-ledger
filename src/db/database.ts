@@ -123,6 +123,19 @@ export class Database {
     }
   }
 
+  /** Runs the action, returns its result and undoes every change. */
+  preview<T>(action: () => T): T {
+    if (this.depth > 0) throw new Error('Cannot preview during a transaction')
+    this.sql.run('BEGIN')
+    this.depth++
+    try {
+      return action()
+    } finally {
+      this.sql.run('ROLLBACK')
+      this.depth--
+    }
+  }
+
   /** Who changed a row and how, oldest first. */
   history(table: TableName, id: number): AuditEntry[] {
     return this.all<AuditEntry>(
